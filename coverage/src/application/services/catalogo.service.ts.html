@@ -1,0 +1,643 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/application/services/catalogo.service.ts</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../../prettify.css" />
+    <link rel="stylesheet" href="../../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../../index.html">All files</a> / <a href="index.html">src/application/services</a> catalogo.service.ts</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>154/154</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">95.52% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>64/67</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>14/14</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>154/154</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a>
+<a name='L159'></a><a href='#L159'>159</a>
+<a name='L160'></a><a href='#L160'>160</a>
+<a name='L161'></a><a href='#L161'>161</a>
+<a name='L162'></a><a href='#L162'>162</a>
+<a name='L163'></a><a href='#L163'>163</a>
+<a name='L164'></a><a href='#L164'>164</a>
+<a name='L165'></a><a href='#L165'>165</a>
+<a name='L166'></a><a href='#L166'>166</a>
+<a name='L167'></a><a href='#L167'>167</a>
+<a name='L168'></a><a href='#L168'>168</a>
+<a name='L169'></a><a href='#L169'>169</a>
+<a name='L170'></a><a href='#L170'>170</a>
+<a name='L171'></a><a href='#L171'>171</a>
+<a name='L172'></a><a href='#L172'>172</a>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a>
+<a name='L179'></a><a href='#L179'>179</a>
+<a name='L180'></a><a href='#L180'>180</a>
+<a name='L181'></a><a href='#L181'>181</a>
+<a name='L182'></a><a href='#L182'>182</a>
+<a name='L183'></a><a href='#L183'>183</a>
+<a name='L184'></a><a href='#L184'>184</a>
+<a name='L185'></a><a href='#L185'>185</a>
+<a name='L186'></a><a href='#L186'>186</a>
+<a name='L187'></a><a href='#L187'>187</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">83x</span>
+<span class="cline-any cline-yes">83x</span>
+<span class="cline-any cline-yes">83x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">77x</span>
+<span class="cline-any cline-yes">77x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import type { CanalPedido, TipoDesconto } from '../../domain/shared/enums';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../domain/shared/errors';
+import { registrarAuditoria } from '../../infrastructure/audit/audit-logger';
+import { prisma } from '../../infrastructure/database/prisma';
+import { type Contexto, contextoAuditoria, type Paginacao, paginar, skipTake } from '../contexto';
+import { produtoDto, promocaoDto, unidadeDto } from '../mappers';
+&nbsp;
+/** Casos de uso de catálogo: unidades da rede, produtos, cardápio por unidade e promoções. */
+&nbsp;
+export async function buscarUnidade(id: number, exigirAtiva = false) {
+  const unidade = await prisma.unidade.findUnique({ where: { id } });
+  if (!unidade || (exigirAtiva &amp;&amp; !unidade.ativa)) {
+    throw new NotFoundError('UNIDADE_NAO_ENCONTRADA', 'Unidade não encontrada.', [{ field: 'unidadeId', issue: `Unidade ${id} inexistente ou inativa.` }]);
+  }
+  return unidade;
+}
+&nbsp;
+async function buscarProduto(id: number) {
+  const produto = await prisma.produto.findUnique({ where: { id } });
+  if (!produto) throw new NotFoundError('PRODUTO_NAO_ENCONTRADO', 'Produto não encontrado.');
+  return produto;
+}
+&nbsp;
+export const unidadeService = {
+  async listar(filtros: Paginacao &amp; { uf?: string; incluirInativas?: boolean }) {
+    const where = { ...(filtros.uf ? { uf: filtros.uf.toUpperCase() } : {}), ...(filtros.incluirInativas ? {} : { ativa: true }) };
+    const [itens, total] = await Promise.all([
+      prisma.unidade.findMany({ where, orderBy: [{ matriz: 'desc' }, { id: 'asc' }], ...skipTake(filtros) }),
+      prisma.unidade.count({ where }),
+    ]);
+    return paginar(itens.map(unidadeDto), total, filtros);
+  },
+&nbsp;
+  async obter(id: number) {
+    return unidadeDto(await buscarUnidade(id));
+  },
+&nbsp;
+  async criar(input: { nome: string; cidade: string; uf: string; endereco: string; matriz?: boolean }, ctx: Contexto) {
+    if (await prisma.unidade.findUnique({ where: { nome: input.nome } })) {
+      throw new ConflictError('UNIDADE_JA_EXISTE', 'Já existe uma unidade com este nome.', [{ field: 'nome', issue: 'Nome em uso.' }]);
+    }
+    const unidade = await prisma.unidade.create({ data: { ...input, uf: input.uf.toUpperCase() } });
+    await registrarAuditoria(contextoAuditoria(ctx), { acao: 'UNIDADE_CRIADA', entidade: 'Unidade', entidadeId: unidade.id });
+    return unidadeDto(unidade);
+  },
+&nbsp;
+  async atualizar(id: number, input: Partial&lt;{ nome: string; cidade: string; uf: string; endereco: string; ativa: boolean }&gt;, ctx: Contexto) {
+    await buscarUnidade(id);
+    if (input.nome) {
+      const outra = await prisma.unidade.findUnique({ where: { nome: input.nome } });
+      if (outra &amp;&amp; outra.id !== id) throw new ConflictError('UNIDADE_JA_EXISTE', 'Já existe uma unidade com este nome.', [{ field: 'nome', issue: 'Nome em uso.' }]);
+    }
+    const unidade = await prisma.unidade.update({ where: { id }, data: { ...input, ...(input.<span class="branch-0 cbranch-no" title="branch not covered" >uf ? { uf: input.uf.toUpperCase() } : {</span>}) } });
+    await registrarAuditoria(contextoAuditoria(ctx), { acao: 'UNIDADE_ATUALIZADA', entidade: 'Unidade', entidadeId: id, detalhes: { campos: Object.keys(input) } });
+    return unidadeDto(unidade);
+  },
+&nbsp;
+  /** Cardápio da unidade: produtos ativos vinculados ao estoque da unidade, com disponibilidade. */
+  async cardapio(unidadeId: number, categoria?: string) {
+    const unidade = await buscarUnidade(unidadeId, true);
+    const estoques = await prisma.estoque.findMany({
+      where: { unidadeId, noCardapio: true, produto: { ativo: true, ...(categoria ? { categoria } : {}) } },
+      include: { produto: true },
+      orderBy: [{ produto: { categoria: 'asc' } }, { produto: { nome: 'asc' } }],
+    });
+    return {
+      unidade: { id: unidade.id, nome: unidade.nome },
+      itens: estoques.map((e) =&gt; ({ ...produtoDto(e.produto), disponivel: e.quantidade &gt; 0 })),
+    };
+  },
+};
+&nbsp;
+export const produtoService = {
+  async listar(filtros: Paginacao &amp; { categoria?: string; busca?: string; incluirInativos?: boolean }) {
+    const where = {
+      ...(filtros.incluirInativos ? {} : { ativo: true }),
+      ...(filtros.<span class="branch-0 cbranch-no" title="branch not covered" >categoria ? { categoria: filtros.categoria } : {</span>}),
+      ...(filtros.busca ? { nome: { contains: filtros.busca } } : {}),
+    };
+    const [itens, total] = await Promise.all([
+      prisma.produto.findMany({ where, orderBy: { id: 'asc' }, ...skipTake(filtros) }),
+      prisma.produto.count({ where }),
+    ]);
+    return paginar(itens.map(produtoDto), total, filtros);
+  },
+&nbsp;
+  async obter(id: number) {
+    return produtoDto(await buscarProduto(id));
+  },
+&nbsp;
+  async criar(input: { nome: string; descricao?: string; categoria: string; preco: number }, ctx: Contexto) {
+    if (await prisma.produto.findUnique({ where: { nome: input.nome } })) {
+      throw new ConflictError('PRODUTO_JA_EXISTE', 'Já existe um produto com este nome.', [{ field: 'nome', issue: 'Nome em uso.' }]);
+    }
+    const produto = await prisma.produto.create({ data: input });
+    await registrarAuditoria(contextoAuditoria(ctx), { acao: 'PRODUTO_CRIADO', entidade: 'Produto', entidadeId: produto.id, detalhes: { nome: produto.nome, preco: input.preco } });
+    return produtoDto(produto);
+  },
+&nbsp;
+  async atualizar(id: number, input: Partial&lt;{ nome: string; descricao: string | null; categoria: string; preco: number; ativo: boolean }&gt;, ctx: Contexto) {
+    const anterior = await buscarProduto(id);
+    if (input.nome &amp;&amp; input.nome !== anterior.nome &amp;&amp; (await prisma.produto.findUnique({ where: { nome: input.nome } }))) {
+      throw new ConflictError('PRODUTO_JA_EXISTE', 'Já existe um produto com este nome.', [{ field: 'nome', issue: 'Nome em uso.' }]);
+    }
+    const produto = await prisma.produto.update({ where: { id }, data: input });
+    await registrarAuditoria(contextoAuditoria(ctx), {
+      acao: 'PRODUTO_ATUALIZADO',
+      entidade: 'Produto',
+      entidadeId: id,
+      detalhes: { campos: Object.keys(input), ...(input.preco !== undefined ? { precoAnterior: Number(anterior.preco), precoNovo: input.preco <span class="branch-0 cbranch-no" title="branch not covered" >} : {}) }</span>,
+    });
+    return produtoDto(produto);
+  },
+&nbsp;
+  /** Exclusão lógica: preserva o histórico de pedidos que referenciam o produto. */
+  async inativar(id: number, ctx: Contexto) {
+    await buscarProduto(id);
+    await prisma.produto.update({ where: { id }, data: { ativo: false } });
+    await registrarAuditoria(contextoAuditoria(ctx), { acao: 'PRODUTO_INATIVADO', entidade: 'Produto', entidadeId: id });
+  },
+};
+&nbsp;
+export interface PromocaoInput {
+  codigo: string;
+  descricao: string;
+  tipoDesconto: TipoDesconto;
+  valor: number;
+  valorMinimoPedido?: number;
+  unidadeId?: number | null;
+  canalPedido?: CanalPedido | null;
+  inicio: Date;
+  fim: Date;
+}
+&nbsp;
+export const promocaoService = {
+  async listarVigentes(filtros: Paginacao &amp; { unidadeId?: number; canalPedido?: CanalPedido }) {
+    const agora = new Date();
+    const where = {
+      ativa: true,
+      inicio: { lte: agora },
+      fim: { gte: agora },
+      ...(filtros.unidadeId ? { OR: [{ unidadeId: null }, { unidadeId: filtros.unidadeId }] } : {}),
+      ...(filtros.canalPedido ? { AND: [{ OR: [{ canalPedido: null }, { canalPedido: filtros.canalPedido }] }] } : {}),
+    };
+    const [itens, total] = await Promise.all([
+      prisma.promocao.findMany({ where, orderBy: { id: 'asc' }, ...skipTake(filtros) }),
+      prisma.promocao.count({ where }),
+    ]);
+    return paginar(itens.map(promocaoDto), total, filtros);
+  },
+&nbsp;
+  async criar(input: PromocaoInput, ctx: Contexto) {
+    const codigo = input.codigo.toUpperCase();
+    if (input.fim &lt;= input.inicio) throw new ValidationError('Período inválido.', [{ field: 'fim', issue: 'Deve ser posterior a inicio.' }]);
+    if (input.tipoDesconto === 'PERCENTUAL' &amp;&amp; input.valor &gt; 100) {
+      throw new ValidationError('Percentual inválido.', [{ field: 'valor', issue: 'Percentual deve estar entre 0 e 100.' }]);
+    }
+    // Gerente só cria promoção para a própria unidade.
+    let unidadeId = input.unidadeId ?? null;
+    if (ctx.usuario.perfil === 'GERENTE') {
+      if (unidadeId !== null &amp;&amp; unidadeId !== ctx.usuario.unidadeId) {
+        throw new ForbiddenError('Gerente só cria promoções para a própria unidade.');
+      }
+      unidadeId = ctx.usuario.unidadeId;
+    }
+    if (unidadeId !== null) await buscarUnidade(unidadeId, true);
+    if (await prisma.promocao.findUnique({ where: { codigo } })) {
+      throw new ConflictError('PROMOCAO_JA_EXISTE', 'Já existe uma promoção com este código.', [{ field: 'codigo', issue: 'Código em uso.' }]);
+    }
+    const promocao = await prisma.promocao.create({
+      data: {
+        codigo,
+        descricao: input.descricao,
+        tipoDesconto: input.tipoDesconto,
+        valor: input.valor,
+        valorMinimoPedido: input.valorMinimoPedido ?? 0,
+        unidadeId,
+        canalPedido: input.canalPedido ?? null,
+        inicio: input.inicio,
+        fim: input.fim,
+      },
+    });
+    await registrarAuditoria(contextoAuditoria(ctx), { acao: 'PROMOCAO_CRIADA', entidade: 'Promocao', entidadeId: promocao.id, detalhes: { codigo } });
+    return promocaoDto(promocao);
+  },
+};
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-11-29T23:51:30.947Z
+            </div>
+        <script src="../../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../../sorter.js"></script>
+        <script src="../../../block-navigation.js"></script>
+    </body>
+</html>
+    

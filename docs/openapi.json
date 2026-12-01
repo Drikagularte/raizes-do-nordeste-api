@@ -1,0 +1,6245 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Raízes do Nordeste",
+    "version": "1.0.0",
+    "description": "Back-end da rede de lanchonetes **Raízes do Nordeste** (matriz + unidades), atendendo os canais APP, TOTEM, BALCAO, PICKUP e WEB.\n\n**Fluxo crítico:** `POST /auth/login` -> `GET /unidades/{id}/cardapio` -> `POST /pedidos` -> `POST /pagamentos` (mock) -> `PATCH /pedidos/{id}/status`.\n\n**Usuários de teste (seed)** — senha `Senha@123`: admin@raizes.com, gerente.recife@raizes.com, atendente.recife@raizes.com, cozinha.recife@raizes.com, cliente@raizes.com, cliente.semconsentimento@raizes.com.\n\n**Erros:** todas as falhas seguem o schema `Erro` (`error`, `message`, `details[]`, `timestamp`, `path`, `requestId`).\n\n**Paginação:** listagens aceitam `?page=1&limit=10` e retornam `{ data, meta }`."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Ambiente local"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Cadastro, login, refresh e logout"
+    },
+    {
+      "name": "Usuários",
+      "description": "Perfil, consentimentos e direitos do titular (LGPD); gestão de funcionários"
+    },
+    {
+      "name": "Unidades",
+      "description": "Unidades da rede e cardápio por unidade"
+    },
+    {
+      "name": "Produtos",
+      "description": "Catálogo de produtos da rede"
+    },
+    {
+      "name": "Estoque",
+      "description": "Saldo e movimentações por unidade"
+    },
+    {
+      "name": "Promoções",
+      "description": "Campanhas e cupons"
+    },
+    {
+      "name": "Pedidos",
+      "description": "Pedidos multicanal e ciclo de status"
+    },
+    {
+      "name": "Pagamentos",
+      "description": "Integração com gateway de pagamento simulado (mock)"
+    },
+    {
+      "name": "Fidelidade",
+      "description": "Programa de pontos Raízes+"
+    },
+    {
+      "name": "Auditoria",
+      "description": "Trilha de auditoria de ações sensíveis"
+    },
+    {
+      "name": "Sistema",
+      "description": "Saúde da aplicação"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access token obtido em POST /auth/login. Envie como: Authorization: Bearer <token>"
+      }
+    },
+    "schemas": {
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "ESTOQUE_INSUFICIENTE"
+          },
+          "message": {
+            "type": "string",
+            "example": "Não há quantidade suficiente para um ou mais itens."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "issue": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "issue"
+              ]
+            },
+            "example": [
+              {
+                "field": "itens[0].quantidade",
+                "issue": "Disponível: 1"
+              }
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-02-05T12:00:00.000Z"
+          },
+          "path": {
+            "type": "string",
+            "example": "/pedidos"
+          },
+          "requestId": {
+            "type": "string",
+            "example": "8f14e45f-ceea-467f-a8f4-3b1b2a6c9d10"
+          }
+        },
+        "required": [
+          "error",
+          "message",
+          "details",
+          "timestamp",
+          "path",
+          "requestId"
+        ],
+        "description": "Formato padronizado de erro"
+      },
+      "Perfil": {
+        "type": "string",
+        "enum": [
+          "ADMIN",
+          "GERENTE",
+          "ATENDENTE",
+          "COZINHA",
+          "CLIENTE"
+        ]
+      },
+      "Usuario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 5
+          },
+          "nome": {
+            "type": "string",
+            "example": "Maria Clara"
+          },
+          "email": {
+            "type": "string",
+            "example": "maria@email.com"
+          },
+          "telefone": {
+            "type": "string",
+            "nullable": true,
+            "example": "81999990000"
+          },
+          "perfil": {
+            "$ref": "#/components/schemas/Perfil"
+          },
+          "unidadeId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "saldoPontos": {
+            "type": "integer",
+            "example": 120
+          },
+          "consentimentoFidelidade": {
+            "type": "boolean"
+          },
+          "ativo": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "email",
+          "telefone",
+          "perfil",
+          "unidadeId",
+          "saldoPontos",
+          "consentimentoFidelidade",
+          "ativo",
+          "createdAt"
+        ]
+      },
+      "Unidade": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "nome": {
+            "type": "string",
+            "example": "Raízes do Nordeste - Recife (Matriz)"
+          },
+          "cidade": {
+            "type": "string",
+            "example": "Recife"
+          },
+          "uf": {
+            "type": "string",
+            "example": "PE"
+          },
+          "endereco": {
+            "type": "string",
+            "example": "Av. Boa Viagem, 1000"
+          },
+          "matriz": {
+            "type": "boolean"
+          },
+          "ativa": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "cidade",
+          "uf",
+          "endereco",
+          "matriz",
+          "ativa"
+        ]
+      },
+      "Produto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "nome": {
+            "type": "string",
+            "example": "Tapioca de Carne de Sol com Queijo Coalho"
+          },
+          "descricao": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoria": {
+            "type": "string",
+            "example": "TAPIOCAS"
+          },
+          "preco": {
+            "type": "number",
+            "example": 24.9
+          },
+          "ativo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "descricao",
+          "categoria",
+          "preco",
+          "ativo"
+        ]
+      },
+      "ItemCardapio": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Produto"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "disponivel": {
+                "type": "boolean",
+                "description": "false quando o estoque da unidade está zerado"
+              }
+            },
+            "required": [
+              "disponivel"
+            ]
+          }
+        ]
+      },
+      "TipoDesconto": {
+        "type": "string",
+        "enum": [
+          "PERCENTUAL",
+          "VALOR_FIXO"
+        ]
+      },
+      "CanalPedido": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "APP",
+          "TOTEM",
+          "BALCAO",
+          "PICKUP",
+          "WEB"
+        ],
+        "description": "Canal de origem do pedido (multicanalidade)"
+      },
+      "Promocao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "BEMVINDO10"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "tipoDesconto": {
+            "$ref": "#/components/schemas/TipoDesconto"
+          },
+          "valor": {
+            "type": "number",
+            "example": 10
+          },
+          "valorMinimoPedido": {
+            "type": "number",
+            "example": 0
+          },
+          "unidadeId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "canalPedido": {
+            "$ref": "#/components/schemas/CanalPedido"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          },
+          "fim": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          },
+          "ativa": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "descricao",
+          "tipoDesconto",
+          "valor",
+          "valorMinimoPedido",
+          "unidadeId",
+          "canalPedido",
+          "inicio",
+          "fim",
+          "ativa"
+        ]
+      },
+      "StatusPedido": {
+        "type": "string",
+        "enum": [
+          "AGUARDANDO_PAGAMENTO",
+          "PAGAMENTO_RECUSADO",
+          "PAGO",
+          "EM_PREPARO",
+          "PRONTO",
+          "ENTREGUE",
+          "CANCELADO"
+        ]
+      },
+      "FormaPagamento": {
+        "type": "string",
+        "enum": [
+          "MOCK",
+          "PIX",
+          "CARTAO_CREDITO",
+          "CARTAO_DEBITO"
+        ]
+      },
+      "Pedido": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 9001
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusPedido"
+          },
+          "canalPedido": {
+            "$ref": "#/components/schemas/CanalPedido"
+          },
+          "unidade": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "nome": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nome"
+            ]
+          },
+          "clienteId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "formaPagamento": {
+            "$ref": "#/components/schemas/FormaPagamento"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "produtoId": {
+                  "type": "integer"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "quantidade": {
+                  "type": "integer"
+                },
+                "precoUnitario": {
+                  "type": "number"
+                },
+                "subtotal": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "produtoId",
+                "nome",
+                "quantidade",
+                "precoUnitario",
+                "subtotal"
+              ]
+            }
+          },
+          "subtotal": {
+            "type": "number",
+            "example": 59.8
+          },
+          "desconto": {
+            "type": "number",
+            "example": 5.98
+          },
+          "total": {
+            "type": "number",
+            "example": 53.82
+          },
+          "codigoPromocao": {
+            "type": "string",
+            "nullable": true
+          },
+          "pontosResgatados": {
+            "type": "integer"
+          },
+          "pontosGerados": {
+            "type": "integer"
+          },
+          "observacao": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "canalPedido",
+          "unidade",
+          "clienteId",
+          "formaPagamento",
+          "itens",
+          "subtotal",
+          "desconto",
+          "total",
+          "codigoPromocao",
+          "pontosResgatados",
+          "pontosGerados",
+          "observacao",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "HistoricoStatusPedido": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "statusAnterior": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatusPedido"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "statusNovo": {
+            "$ref": "#/components/schemas/StatusPedido"
+          },
+          "motivo": {
+            "type": "string",
+            "nullable": true
+          },
+          "usuarioId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "statusAnterior",
+          "statusNovo",
+          "motivo",
+          "usuarioId",
+          "createdAt"
+        ]
+      },
+      "StatusPagamento": {
+        "type": "string",
+        "enum": [
+          "PENDENTE",
+          "APROVADO",
+          "RECUSADO",
+          "ERRO",
+          "ESTORNADO"
+        ]
+      },
+      "Pagamento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "pedidoId": {
+            "type": "integer"
+          },
+          "valor": {
+            "type": "number",
+            "example": 53.82
+          },
+          "formaPagamento": {
+            "$ref": "#/components/schemas/FormaPagamento"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusPagamento"
+          },
+          "provedor": {
+            "type": "string",
+            "example": "MOCK_GATEWAY"
+          },
+          "transacaoExternaId": {
+            "type": "string",
+            "nullable": true,
+            "example": "mock_3f2b..."
+          },
+          "motivoRecusa": {
+            "type": "string",
+            "nullable": true
+          },
+          "gateway": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "nullable": true
+            },
+            "description": "Payload de retorno do gateway (mock)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-02-05T12:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "pedidoId",
+          "valor",
+          "formaPagamento",
+          "status",
+          "provedor",
+          "transacaoExternaId",
+          "motivoRecusa",
+          "gateway",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ResultadoPagamento": {
+        "type": "object",
+        "properties": {
+          "mensagem": {
+            "type": "string",
+            "example": "Pagamento aprovado. Pedido enviado para a cozinha."
+          },
+          "pagamento": {
+            "$ref": "#/components/schemas/Pagamento"
+          },
+          "pedido": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/components/schemas/StatusPedido"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "mensagem",
+          "pagamento",
+          "pedido"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/auth/registro": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Cadastrar cliente",
+        "description": "Cria uma conta de CLIENTE. Os consentimentos (fidelidade e marketing) são opcionais e registrados com versão do termo, data e IP (LGPD).\n\n**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "pattern": "[A-Za-z]"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "pattern": "^\\+?\\d{10,13}$"
+                  },
+                  "consentimentoFidelidade": {
+                    "type": "boolean",
+                    "description": "Aceite do programa de fidelidade (necessário para acumular/resgatar pontos)"
+                  },
+                  "consentimentoMarketing": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "nome",
+                  "email",
+                  "senha"
+                ]
+              },
+              "example": {
+                "nome": "Maria Clara",
+                "email": "maria@email.com",
+                "senha": "Senha@123",
+                "telefone": "81999990000",
+                "consentimentoFidelidade": true,
+                "consentimentoMarketing": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cliente cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Autenticar e obter tokens",
+        "description": "Retorna access token JWT (Bearer, 1h) e refresh token. Falhas são registradas na auditoria (LOGIN_FALHA) com e-mail mascarado.\n\n**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "email",
+                  "senha"
+                ]
+              },
+              "example": {
+                "email": "cliente@raizes.com",
+                "senha": "Senha@123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "example": "eyJhbGciOiJIUzI1NiIs..."
+                    },
+                    "tokenType": {
+                      "type": "string",
+                      "enum": [
+                        "Bearer"
+                      ]
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "example": 3600
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "example": "u2Fh...base64url"
+                    },
+                    "usuario": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "perfil": {
+                          "$ref": "#/components/schemas/Perfil"
+                        },
+                        "unidadeId": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "nome",
+                        "perfil",
+                        "unidadeId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "tokenType",
+                    "expiresIn",
+                    "refreshToken",
+                    "usuario"
+                  ]
+                },
+                "example": {
+                  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                  "tokenType": "Bearer",
+                  "expiresIn": 3600,
+                  "refreshToken": "Q2xpZW50ZS1yZWZyZXNo...",
+                  "usuario": {
+                    "id": 6,
+                    "nome": "Maria Cliente",
+                    "perfil": "CLIENTE",
+                    "unidadeId": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Renovar tokens (rotação de refresh token)",
+        "description": "O refresh token usado é revogado e um novo par é emitido. Reuso de um token revogado encerra todas as sessões do usuário.\n\n**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 20
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Novos tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "example": "eyJhbGciOiJIUzI1NiIs..."
+                    },
+                    "tokenType": {
+                      "type": "string",
+                      "enum": [
+                        "Bearer"
+                      ]
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "example": 3600
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "example": "u2Fh...base64url"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "tokenType",
+                    "expiresIn",
+                    "refreshToken"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Encerrar sessão (revoga o refresh token)",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string",
+                    "minLength": 20
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sessão encerrada"
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios/me": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Consultar o próprio perfil",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil do usuário autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Atualizar o próprio perfil (correção de dados - LGPD art. 18, III)",
+        "description": "Para trocar a senha informe senhaAtual e novaSenha; a troca encerra as sessões abertas.\n\n**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "nullable": true,
+                    "pattern": "^\\+?\\d{10,13}$"
+                  },
+                  "senhaAtual": {
+                    "type": "string"
+                  },
+                  "novaSenha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "pattern": "[A-Za-z]"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Excluir minha conta (anonimização - LGPD art. 18, IV e VI)",
+        "description": "Substitui nome/e-mail/telefone por valores anônimos, revoga sessões e consentimentos. Pedidos são mantidos sem identificação (obrigação fiscal).\n\n**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Conta anonimizada"
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios/me/consentimentos": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Consultar consentimentos vigentes",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Situação atual dos consentimentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fidelidade": {
+                      "type": "object",
+                      "properties": {
+                        "concedido": {
+                          "type": "boolean"
+                        },
+                        "versaoTermo": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "nullable": true
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "concedido",
+                        "versaoTermo",
+                        "atualizadoEm"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "object",
+                      "properties": {
+                        "concedido": {
+                          "type": "boolean"
+                        },
+                        "versaoTermo": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "nullable": true
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "concedido",
+                        "versaoTermo",
+                        "atualizadoEm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fidelidade",
+                    "marketing"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Conceder ou revogar consentimentos (LGPD art. 8º, §5º)",
+        "description": "Cada alteração gera um novo registro histórico (tabela consentimentos) com versão do termo, data e IP.\n\n**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fidelidade": {
+                    "type": "boolean"
+                  },
+                  "marketing": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "fidelidade": true,
+                "marketing": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Consentimentos atualizados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fidelidade": {
+                      "type": "object",
+                      "properties": {
+                        "concedido": {
+                          "type": "boolean"
+                        },
+                        "versaoTermo": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "nullable": true
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "concedido",
+                        "versaoTermo",
+                        "atualizadoEm"
+                      ]
+                    },
+                    "marketing": {
+                      "type": "object",
+                      "properties": {
+                        "concedido": {
+                          "type": "boolean"
+                        },
+                        "versaoTermo": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "nullable": true
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "concedido",
+                        "versaoTermo",
+                        "atualizadoEm"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fidelidade",
+                    "marketing"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios/me/dados": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Exportar meus dados pessoais (acesso/portabilidade - LGPD art. 18, II e V)",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Relatório com dados do titular, consentimentos, pedidos e fidelidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Listar usuários (dados mascarados)",
+        "description": "Minimização: e-mail e telefone retornam mascarados na listagem.\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/Perfil"
+            },
+            "required": false,
+            "name": "perfil",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de usuários",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "example": 5
+                          },
+                          "nome": {
+                            "type": "string",
+                            "example": "Maria Clara"
+                          },
+                          "email": {
+                            "type": "string",
+                            "example": "maria@email.com"
+                          },
+                          "telefone": {
+                            "type": "string",
+                            "nullable": true,
+                            "example": "81999990000"
+                          },
+                          "perfil": {
+                            "$ref": "#/components/schemas/Perfil"
+                          },
+                          "unidadeId": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "ativo": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "example": "2026-02-05T12:00:00.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nome",
+                          "email",
+                          "telefone",
+                          "perfil",
+                          "unidadeId",
+                          "ativo",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Cadastrar funcionário (gerente, atendente, cozinha ou admin)",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "pattern": "[A-Za-z]"
+                  },
+                  "telefone": {
+                    "type": "string",
+                    "pattern": "^\\+?\\d{10,13}$"
+                  },
+                  "perfil": {
+                    "type": "string",
+                    "enum": [
+                      "ADMIN",
+                      "GERENTE",
+                      "ATENDENTE",
+                      "COZINHA",
+                      "CLIENTE"
+                    ]
+                  },
+                  "unidadeId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  }
+                },
+                "required": [
+                  "nome",
+                  "email",
+                  "senha",
+                  "perfil"
+                ]
+              },
+              "example": {
+                "nome": "João Atendente",
+                "email": "joao@raizes.com",
+                "senha": "Senha@123",
+                "perfil": "ATENDENTE",
+                "unidadeId": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Funcionário criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Consultar dados completos de um usuário (acesso auditado)",
+        "description": "Restrito ao administrador (minimização - LGPD). Todo acesso gera registro DADOS_PESSOAIS_ACESSADOS na auditoria.\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuário",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades": {
+      "get": {
+        "tags": [
+          "Unidades"
+        ],
+        "summary": "Listar unidades da rede",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "required": false,
+            "name": "uf",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "incluirInativas",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de unidades",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Unidade"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Unidades"
+        ],
+        "summary": "Cadastrar unidade",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "cidade": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "uf": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2,
+                    "pattern": "^[A-Za-z]{2}$"
+                  },
+                  "endereco": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  },
+                  "matriz": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "nome",
+                  "cidade",
+                  "uf",
+                  "endereco"
+                ]
+              },
+              "example": {
+                "nome": "Raízes do Nordeste - Natal",
+                "cidade": "Natal",
+                "uf": "RN",
+                "endereco": "Av. Engenheiro Roberto Freire, 500"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Unidade criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unidade"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades/{id}": {
+      "get": {
+        "tags": [
+          "Unidades"
+        ],
+        "summary": "Consultar unidade",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unidade",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unidade"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Unidades"
+        ],
+        "summary": "Atualizar unidade (inclui ativar/desativar)",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "cidade": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "uf": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2,
+                    "pattern": "^[A-Za-z]{2}$"
+                  },
+                  "endereco": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  },
+                  "ativa": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unidade atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unidade"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unidades/{id}/cardapio": {
+      "get": {
+        "tags": [
+          "Unidades"
+        ],
+        "summary": "Cardápio da unidade (com disponibilidade pelo estoque local)",
+        "description": "Lista produtos ativos vinculados à unidade. Itens sem estoque aparecem com disponivel=false e não podem ser pedidos.\n\n**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40
+            },
+            "required": false,
+            "name": "categoria",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cardápio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unidade": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "nome": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "nome"
+                      ]
+                    },
+                    "itens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ItemCardapio"
+                      }
+                    }
+                  },
+                  "required": [
+                    "unidade",
+                    "itens"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/produtos": {
+      "get": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Listar produtos (catálogo da rede)",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40
+            },
+            "required": false,
+            "name": "categoria",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "busca",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "incluirInativos",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de produtos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Produto"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Cadastrar produto",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 40
+                  },
+                  "preco": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "nome",
+                  "categoria",
+                  "preco"
+                ]
+              },
+              "example": {
+                "nome": "Cartola",
+                "descricao": "Banana frita com queijo coalho, açúcar e canela",
+                "categoria": "SOBREMESAS",
+                "preco": 16.5
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Produto criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Produto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/produtos/{id}": {
+      "get": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Consultar produto",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Produto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Produto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Atualizar produto",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "categoria": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 40
+                  },
+                  "preco": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  },
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Produto atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Produto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Produtos"
+        ],
+        "summary": "Inativar produto (exclusão lógica)",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Produto inativado"
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/estoque": {
+      "get": {
+        "tags": [
+          "Estoque"
+        ],
+        "summary": "Consultar saldo de estoque da unidade",
+        "description": "Funcionários só consultam a própria unidade; ADMIN consulta qualquer unidade.\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN, GERENTE, ATENDENTE, COZINHA",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "unidadeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "apenasIndisponiveis",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saldo por produto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "produtoId": {
+                            "type": "integer"
+                          },
+                          "produto": {
+                            "type": "string"
+                          },
+                          "categoria": {
+                            "type": "string"
+                          },
+                          "quantidade": {
+                            "type": "integer"
+                          },
+                          "disponivel": {
+                            "type": "boolean"
+                          },
+                          "noCardapio": {
+                            "type": "boolean"
+                          },
+                          "atualizadoEm": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "produtoId",
+                          "produto",
+                          "categoria",
+                          "quantidade",
+                          "disponivel",
+                          "noCardapio",
+                          "atualizadoEm"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    },
+                    "unidade": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "nome": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "nome"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta",
+                    "unidade"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/estoque/movimentacoes": {
+      "post": {
+        "tags": [
+          "Estoque"
+        ],
+        "summary": "Registrar entrada ou saída de estoque",
+        "description": "ENTRADA soma ao saldo (cria o vínculo produto-unidade se não existir). SAIDA não pode deixar o saldo negativo (409 ESTOQUE_INSUFICIENTE).\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN, GERENTE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "unidadeId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "produtoId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "ENTRADA",
+                      "SAIDA"
+                    ]
+                  },
+                  "quantidade": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "unidadeId",
+                  "produtoId",
+                  "tipo",
+                  "quantidade"
+                ]
+              },
+              "example": {
+                "unidadeId": 1,
+                "produtoId": 1,
+                "tipo": "ENTRADA",
+                "quantidade": 20,
+                "motivo": "Reposição semanal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Movimentação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "unidadeId": {
+                      "type": "integer"
+                    },
+                    "produtoId": {
+                      "type": "integer"
+                    },
+                    "tipo": {
+                      "type": "string",
+                      "example": "ENTRADA"
+                    },
+                    "quantidade": {
+                      "type": "integer"
+                    },
+                    "saldoApos": {
+                      "type": "integer"
+                    },
+                    "motivo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "produtoId",
+                    "tipo",
+                    "quantidade",
+                    "saldoApos",
+                    "motivo",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Estoque"
+        ],
+        "summary": "Histórico de movimentações da unidade",
+        "description": "**Autenticação/permissão:** JWT | Perfis: ADMIN, GERENTE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": true,
+            "name": "unidadeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "produtoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de movimentações",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "unidadeId": {
+                            "type": "integer"
+                          },
+                          "produtoId": {
+                            "type": "integer"
+                          },
+                          "tipo": {
+                            "type": "string",
+                            "example": "ENTRADA"
+                          },
+                          "quantidade": {
+                            "type": "integer"
+                          },
+                          "saldoApos": {
+                            "type": "integer"
+                          },
+                          "motivo": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "pedidoId": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "usuarioId": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "produtoId",
+                          "tipo",
+                          "quantidade",
+                          "saldoApos",
+                          "motivo",
+                          "createdAt",
+                          "pedidoId",
+                          "usuarioId"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/promocoes": {
+      "get": {
+        "tags": [
+          "Promoções"
+        ],
+        "summary": "Listar promoções vigentes",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "unidadeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CanalPedido"
+            },
+            "required": false,
+            "name": "canalPedido",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Promoções vigentes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Promocao"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Promoções"
+        ],
+        "summary": "Criar promoção/campanha",
+        "description": "GERENTE só cria promoções da própria unidade; ADMIN pode criar para a rede toda (unidadeId nulo).\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN, GERENTE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codigo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 30,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "tipoDesconto": {
+                    "type": "string",
+                    "enum": [
+                      "PERCENTUAL",
+                      "VALOR_FIXO"
+                    ]
+                  },
+                  "valor": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000
+                  },
+                  "valorMinimoPedido": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "unidadeId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "canalPedido": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "APP",
+                      "TOTEM",
+                      "BALCAO",
+                      "PICKUP",
+                      "WEB"
+                    ]
+                  },
+                  "inicio": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "fim": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "codigo",
+                  "descricao",
+                  "tipoDesconto",
+                  "valor",
+                  "inicio",
+                  "fim"
+                ]
+              },
+              "example": {
+                "codigo": "SAOJOAO15",
+                "descricao": "15% no São João",
+                "tipoDesconto": "PERCENTUAL",
+                "valor": 15,
+                "valorMinimoPedido": 30,
+                "canalPedido": "APP",
+                "inicio": "2026-06-01T00:00:00Z",
+                "fim": "2026-06-30T23:59:59Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Promoção criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Promocao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Verificar saúde da API e do banco",
+        "description": "**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API operacional",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "banco": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "banco",
+                    "timestamp"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos": {
+      "post": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Criar pedido (fluxo crítico)",
+        "description": "Valida canal, unidade, itens do cardápio e estoque; calcula subtotal, promoção e resgate de pontos;\nreserva o estoque e cria o pedido em AGUARDANDO_PAGAMENTO numa única transação.\n- CLIENTE cria pedido para si (clienteId é ignorado/deve ser o próprio) e não pode usar o canal BALCAO.\n- ATENDENTE/GERENTE registram pedidos da própria unidade (clienteId opcional).\n- Header Idempotency-Key evita pedido duplicado em reenvios (resposta 200 com o pedido original).\n\n**Autenticação/permissão:** JWT | Perfis: CLIENTE, ATENDENTE, GERENTE, ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "description": "Chave única gerada pelo cliente (ex.: UUID). Reenviar a mesma chave não duplica a operação.",
+              "example": "b7f6c2e0-6a1d-4c39-9f1e-1d2a3b4c5d6e"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "canalPedido": {
+                    "type": "string",
+                    "enum": [
+                      "APP",
+                      "TOTEM",
+                      "BALCAO",
+                      "PICKUP",
+                      "WEB"
+                    ]
+                  },
+                  "unidadeId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "clienteId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "itens": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "produtoId": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        }
+                      },
+                      "required": [
+                        "produtoId",
+                        "quantidade"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "formaPagamento": {
+                    "type": "string",
+                    "enum": [
+                      "MOCK",
+                      "PIX",
+                      "CARTAO_CREDITO",
+                      "CARTAO_DEBITO"
+                    ],
+                    "default": "MOCK"
+                  },
+                  "codigoPromocao": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "pontosResgatar": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "canalPedido",
+                  "unidadeId",
+                  "itens"
+                ]
+              },
+              "example": {
+                "canalPedido": "TOTEM",
+                "unidadeId": 1,
+                "itens": [
+                  {
+                    "produtoId": 1,
+                    "quantidade": 2
+                  },
+                  {
+                    "produtoId": 6,
+                    "quantidade": 1
+                  }
+                ],
+                "formaPagamento": "MOCK",
+                "codigoPromocao": "BEMVINDO10"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay: a Idempotency-Key já foi processada; devolve o pedido original (header Idempotent-Replay: true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Pedido criado em AGUARDANDO_PAGAMENTO (200 quando é replay de Idempotency-Key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                },
+                "example": {
+                  "id": 1,
+                  "status": "AGUARDANDO_PAGAMENTO",
+                  "canalPedido": "TOTEM",
+                  "unidade": {
+                    "id": 1,
+                    "nome": "Raízes do Nordeste - Recife (Matriz)"
+                  },
+                  "clienteId": 6,
+                  "formaPagamento": "MOCK",
+                  "itens": [
+                    {
+                      "produtoId": 1,
+                      "nome": "Tapioca de Carne de Sol com Queijo Coalho",
+                      "quantidade": 2,
+                      "precoUnitario": 24.9,
+                      "subtotal": 49.8
+                    },
+                    {
+                      "produtoId": 6,
+                      "nome": "Suco de Cajá 500ml",
+                      "quantidade": 1,
+                      "precoUnitario": 9.9,
+                      "subtotal": 9.9
+                    }
+                  ],
+                  "subtotal": 59.7,
+                  "desconto": 5.97,
+                  "total": 53.73,
+                  "codigoPromocao": "BEMVINDO10",
+                  "pontosResgatados": 0,
+                  "pontosGerados": 0,
+                  "observacao": null,
+                  "createdAt": "2026-02-05T12:00:00.000Z",
+                  "updatedAt": "2026-02-05T12:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Listar pedidos com filtros (canal, status, unidade)",
+        "description": "Escopo automático: CLIENTE vê os próprios pedidos; funcionários, os da sua unidade; ADMIN, todos. Ex.: /pedidos?canalPedido=APP&status=AGUARDANDO_PAGAMENTO\n\n**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CanalPedido"
+            },
+            "required": false,
+            "name": "canalPedido",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/StatusPedido"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "unidadeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "clienteId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de pedidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pedido"
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}": {
+      "get": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Consultar pedido",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pedido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}/status": {
+      "patch": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Atualizar status do pedido (cozinha -> pronto -> entregue)",
+        "description": "Transições: PAGO->EM_PREPARO e EM_PREPARO->PRONTO (COZINHA/GERENTE/ADMIN); PRONTO->ENTREGUE (ATENDENTE/GERENTE/ADMIN); CANCELADO exige motivo e segue as regras de cancelamento. PAGO/PAGAMENTO_RECUSADO são definidos apenas pelo fluxo de pagamento.\n\n**Autenticação/permissão:** JWT | Perfis: COZINHA, ATENDENTE, GERENTE, ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "AGUARDANDO_PAGAMENTO",
+                      "PAGAMENTO_RECUSADO",
+                      "PAGO",
+                      "EM_PREPARO",
+                      "PRONTO",
+                      "ENTREGUE",
+                      "CANCELADO"
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              },
+              "example": {
+                "status": "EM_PREPARO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}/cancelamento": {
+      "post": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Cancelar pedido",
+        "description": "Cliente cancela apenas antes do pagamento; atendente/gerente/admin até o status PAGO. Devolve o estoque, estorna pontos e pagamento aprovado.\n\n**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "motivo"
+                ]
+              },
+              "example": {
+                "motivo": "Cliente desistiu da compra"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pedido cancelado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}/historico": {
+      "get": {
+        "tags": [
+          "Pedidos"
+        ],
+        "summary": "Histórico de status do pedido (rastreabilidade)",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Linha do tempo do pedido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoricoStatusPedido"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pedidos/{id}/pagamentos": {
+      "get": {
+        "tags": [
+          "Pagamentos"
+        ],
+        "summary": "Listar tentativas de pagamento do pedido",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pagamentos do pedido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pagamento"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pagamentos": {
+      "post": {
+        "tags": [
+          "Pagamentos"
+        ],
+        "summary": "Solicitar pagamento ao gateway externo (mock)",
+        "description": "Envia o pagamento do pedido ao gateway SIMULADO e devolve status + payload de retorno. O valor é sempre o total do pedido. Campo `simulacao` escolhe o cenário: APROVADO (padrão) -> pedido PAGO; RECUSADO -> pedido PAGAMENTO_RECUSADO (pode tentar de novo, máx. 3); PENDENTE -> aguarda webhook; INSTAVEL -> falha 1x e aprova no retry automático; INDISPONIVEL -> 502 após retries, pedido segue AGUARDANDO_PAGAMENTO.\n\n**Autenticação/permissão:** JWT | Perfis: CLIENTE, ATENDENTE, GERENTE, ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "description": "Chave única gerada pelo cliente (ex.: UUID). Reenviar a mesma chave não duplica a operação.",
+              "example": "b7f6c2e0-6a1d-4c39-9f1e-1d2a3b4c5d6e"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pedidoId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true
+                  },
+                  "simulacao": {
+                    "type": "string",
+                    "enum": [
+                      "APROVADO",
+                      "RECUSADO",
+                      "PENDENTE",
+                      "INSTAVEL",
+                      "INDISPONIVEL"
+                    ],
+                    "description": "Somente ambiente de demonstração (gateway mock)"
+                  }
+                },
+                "required": [
+                  "pedidoId"
+                ]
+              },
+              "example": {
+                "pedidoId": 1,
+                "simulacao": "APROVADO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay: a Idempotency-Key já foi processada; devolve o resultado original (header Idempotent-Replay: true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPagamento"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Tentativa de pagamento processada (ver pagamento.status). 200 em replay de Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPagamento"
+                },
+                "example": {
+                  "mensagem": "Pagamento aprovado. Pedido enviado para a cozinha.",
+                  "pagamento": {
+                    "id": 1,
+                    "pedidoId": 1,
+                    "valor": 53.73,
+                    "formaPagamento": "MOCK",
+                    "status": "APROVADO",
+                    "provedor": "MOCK_GATEWAY",
+                    "transacaoExternaId": "mock_ad4fc04b-39f4-449c-b4b1-ee00bd377d17",
+                    "motivoRecusa": null,
+                    "gateway": {
+                      "transacaoId": "mock_ad4fc04b-39f4-449c-b4b1-ee00bd377d17",
+                      "status": "APROVADO",
+                      "codigoRetorno": "00",
+                      "mensagem": "Transação aprovada.",
+                      "processadoEm": "2026-02-05T12:00:01.000Z",
+                      "tentativasGateway": 1
+                    },
+                    "createdAt": "2026-02-05T12:00:01.000Z",
+                    "updatedAt": "2026-02-05T12:00:01.000Z"
+                  },
+                  "pedido": {
+                    "id": 1,
+                    "status": "PAGO"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com regra de negócio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Falha no serviço externo de pagamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pagamentos/webhook": {
+      "post": {
+        "tags": [
+          "Pagamentos"
+        ],
+        "summary": "Webhook do gateway (confirmação assíncrona de pagamento PENDENTE)",
+        "description": "Chamado pelo provedor. Autenticado por assinatura: header X-Webhook-Signature = HMAC-SHA256(corpo bruto, PAYMENT_WEBHOOK_SECRET) em hexadecimal. Idempotente.\n\n**Autenticação/permissão:** Público (sem token)",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "HMAC-SHA256 hex do corpo"
+            },
+            "required": true,
+            "name": "x-webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "transacaoExternaId": {
+                    "type": "string",
+                    "minLength": 5
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APROVADO",
+                      "RECUSADO"
+                    ]
+                  },
+                  "mensagem": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "transacaoExternaId",
+                  "status"
+                ]
+              },
+              "example": {
+                "transacaoExternaId": "mock_7d0c...",
+                "status": "APROVADO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notificação processada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPagamento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição malformada (ex.: JSON inválido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Corpo da requisição acima do tamanho máximo (100 KB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificação do corpo não suportada (use JSON UTF-8)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pagamentos/{id}": {
+      "get": {
+        "tags": [
+          "Pagamentos"
+        ],
+        "summary": "Consultar pagamento",
+        "description": "**Autenticação/permissão:** JWT | Qualquer perfil autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pagamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagamento"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fidelidade/saldo": {
+      "get": {
+        "tags": [
+          "Fidelidade"
+        ],
+        "summary": "Saldo de pontos e regras do programa",
+        "description": "**Autenticação/permissão:** JWT | Perfis: CLIENTE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saldo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saldoPontos": {
+                      "type": "integer"
+                    },
+                    "equivalenteEmReais": {
+                      "type": "number"
+                    },
+                    "consentimentoFidelidade": {
+                      "type": "boolean"
+                    },
+                    "regras": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "saldoPontos",
+                    "equivalenteEmReais",
+                    "consentimentoFidelidade",
+                    "regras"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fidelidade/extrato": {
+      "get": {
+        "tags": [
+          "Fidelidade"
+        ],
+        "summary": "Extrato de pontos (acúmulos, resgates e estornos)",
+        "description": "**Autenticação/permissão:** JWT | Perfis: CLIENTE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página do extrato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "tipo": {
+                            "type": "string"
+                          },
+                          "pontos": {
+                            "type": "integer"
+                          },
+                          "saldoApos": {
+                            "type": "integer"
+                          },
+                          "pedidoId": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "descricao": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "example": "2026-02-05T12:00:00.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tipo",
+                          "pontos",
+                          "saldoApos",
+                          "pedidoId",
+                          "descricao",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auditoria": {
+      "get": {
+        "tags": [
+          "Auditoria"
+        ],
+        "summary": "Consultar trilha de auditoria",
+        "description": "Ações sensíveis registradas: login, criação/cancelamento/mudança de status de pedido, pagamentos, estoque, acesso/exportação/anonimização de dados pessoais, consentimentos.\n\n**Autenticação/permissão:** JWT | Perfis: ADMIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "description": "Página (inicia em 1)",
+              "example": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "description": "Itens por página (máx. 100)",
+              "example": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "example": "PEDIDO_STATUS_ALTERADO"
+            },
+            "required": false,
+            "name": "acao",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "example": "Pedido"
+            },
+            "required": false,
+            "name": "entidade",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "required": false,
+            "name": "entidadeId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "exclusiveMinimum": true
+            },
+            "required": false,
+            "name": "usuarioId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de registros",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "acao": {
+                            "type": "string"
+                          },
+                          "entidade": {
+                            "type": "string"
+                          },
+                          "entidadeId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "usuarioId": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "perfil": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "detalhes": {
+                            "type": "object",
+                            "nullable": true,
+                            "additionalProperties": {
+                              "nullable": true
+                            }
+                          },
+                          "ip": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "requestId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "example": "2026-02-05T12:00:00.000Z"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "acao",
+                          "entidade",
+                          "entidadeId",
+                          "usuarioId",
+                          "perfil",
+                          "detalhes",
+                          "ip",
+                          "requestId",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "totalPages": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado (token ausente, inválido ou expirado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Perfil sem permissão para a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação dos dados enviados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições (limite por IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
